@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Business Jarvis — AI Growth OS</title>
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090d16',
+            panel: '#111827',
+            emeraldBrand: '#10b981',
+            goldBrand: '#f59e0b'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background: #090d16; color: #f3f4f6; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .glass { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.08); }
+    .jarvis-orb { box-shadow: 0 0 28px rgba(16, 185, 129, 0.55), inset 0 0 16px rgba(245, 158, 11, 0.35); }
+    .listening-pulse { animation: pulseRing 1.2s infinite; background: linear-gradient(135deg, #ef4444, #f59e0b) !important; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 22px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    #rivalMap { height: 320px; width: 100%; border-radius: 12px; z-index: 1; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="pb-24 md:pb-8">
+
+  <!-- TOP BAR -->
+  <header class="sticky top-0 z-40 glass px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-amber-500 flex items-center justify-center font-black text-obsidian text-lg">J</div>
+      <div>
+        <h1 class="font-bold text-sm sm:text-base tracking-tight flex items-center gap-1.5">
+          Business Jarvis
+          <span id="aiModeBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Local Mode</span>
+        </h1>
+        <p id="activeBizSub" class="text-[11px] text-gray-400 truncate max-w-[190px] sm:max-w-xs"></p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="openModal('bizModal')" class="text-xs px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700">Switch Biz</button>
+      <button onclick="openModal('settingsModal')" class="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">⚙️ APIs</button>
+    </div>
+  </header>
+
+  <!-- DESKTOP TABS -->
+  <nav class="hidden md:flex max-w-6xl mx-auto px-4 pt-4 gap-2">
+    <button onclick="switchTab('jarvis')" data-tab="jarvis" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-500 text-obsidian">🎙️ Jarvis & Brief</button>
+    <button onclick="switchTab('seo')" data-tab="seo" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800 text-gray-300">🔍 SEO & GEO</button>
+    <button onclick="switchTab('rivals')" data-tab="rivals" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800 text-gray-300">🗺️ Rival Radar</button>
+    <button onclick="switchTab('reels')" data-tab="reels" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800 text-gray-300">🎬 Reels & Ads</button>
+    <button onclick="switchTab('ops')" data-tab="ops" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-gray-800 text-gray-300">📦 Stock & CRM</button>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-6xl mx-auto px-4 py-4 space-y-5">
+
+    <!-- ==================== TAB 1: JARVIS COMMAND & MONDAY BRIEF ==================== -->
+    <section id="tab-jarvis" class="tab-panel space-y-4">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-gray-400">SEO / GEO Score</div>
+          <div id="kpiSeo" class="text-2xl font-black text-emerald-400 mt-1">--</div>
+          <div class="text-[10px] text-gray-500">Tap SEO to scan live</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-gray-400">Top Boost Reel</div>
+          <div id="kpiBoost" class="text-2xl font-black text-amber-400 mt-1">--</div>
+          <div id="kpiBoostName" class="text-[10px] text-gray-400 truncate">No reels scored</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-gray-400">Stock-to-Ad Alerts</div>
+          <div id="kpiStock" class="text-2xl font-black text-rose-400 mt-1">0</div>
+          <div class="text-[10px] text-gray-500">Auto-pause / clearance</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-gray-400">Nearby Rivals</div>
+          <div id="kpiRivals" class="text-2xl font-black text-sky-400 mt-1">0</div>
+          <div class="text-[10px] text-gray-500">Tracked on radar</div>
+        </div>
+      </div>
+
+      <!-- VOICE JARVIS COMMAND CONSOLE -->
+      <div class="glass rounded-3xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="text-center sm:text-left">
+            <h2 class="text-lg font-bold text-white">Voice & AI Business Jarvis</h2>
+            <p class="text-xs text-gray-400">Tap the orb & speak, or type anything. Jarvis inspects your SEO, Reels, Rivals, Stock & CRM automatically.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="voiceBtn" onclick="toggleVoiceJarvis()" class="jarvis-orb w-16 h-16 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-2xl transition active:scale-95" title="Tap to Speak">
+              🎙️
+            </button>
+            <div class="flex flex-col gap-1.5">
+              <label class="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
+                <input type="checkbox" id="autoSpeakToggle" checked class="accent-emerald-500" />
+                Speak replies aloud
+              </label>
+              <button onclick="stopSpeaking()" class="text-[11px] px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300">🔇 Mute Voice</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="voiceStatus" class="hidden text-center text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl py-2">
+          Listening... Speak your command clearly.
+        </div>
+
+        <!-- Quick Voice/Prompt Chips -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="askJarvis('Give me my complete Monday Morning Brief with top actions for this week.')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">☀️ Monday Brief</button>
+          <button onclick="askJarvis('Which Instagram Reel should I boost right now, what budget, and which local area?')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-gray-800 text-gray-200 border border-gray-700">🚀 Best Reel to Boost</button>
+          <button onclick="askJarvis('Check my inventory alerts and tell me which ads to pause or launch clearance offers for.')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-gray-800 text-gray-200 border border-gray-700">📦 Stock-to-Ad Check</button>
+          <button onclick="askJarvis('Analyze my nearby rivals and give me 3 counter-attack marketing moves this week.')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-gray-800 text-gray-200 border border-gray-700">⚔️ Beat My Rivals</button>
+          <button onclick="askJarvis('Give me 3 quick SEO and AI Search (GEO) fixes to rank #1 locally.')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-gray-800 text-gray-200 border border-gray-700">📈 Rank #1 SEO</button>
+        </div>
+
+        <!-- Chat Thread -->
+        <div id="chatLog" class="h-72 overflow-y-auto space-y-3 bg-obsidian/80 rounded-2xl p-3.5 border border-gray-800 text-sm">
+          <div class="bg-gray-800/80 rounded-2xl p-3 text-gray-200">
+            <span class="text-emerald-400 font-bold text-xs block mb-1">JARVIS OS</span>
+            Ready for <b>Badoza Tech Solutions</b>. Tap the 🎙️ mic or ask me anything—SEO fixes, rival strategy, next week's Reels, stock triggers, or general business decisions.
+          </div>
+        </div>
+
+        <!-- Input Bar -->
+        <form onsubmit="event.preventDefault(); askJarvis(document.getElementById('chatInput').value); document.getElementById('chatInput').value='';" class="flex gap-2">
+          <input id="chatInput" type="text" placeholder="Ask Jarvis anything about your business or strategy..." class="flex-1 bg-obsidian border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-bold text-sm">Send</button>
+        </form>
+      </div>
+
+      <!-- MONDAY MORNING APPROVAL QUEUE -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 class="font-bold text-base">☀️ Monday Morning Brief & 1-Tap Approval Queue</h3>
+            <p class="text-xs text-gray-400">Auto-combines SEO, Reels, Rivals & Inventory into prioritized weekly actions.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="generateMondayBrief()" class="text-xs px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-obsidian font-bold">⚡ Generate Fresh Brief</button>
+            <button onclick="readBriefAloud()" class="text-xs px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700">🔊 Read Aloud</button>
+          </div>
+        </div>
+        <div id="briefContainer" class="space-y-2.5 text-sm"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SEO & GEO AUDITOR ==================== -->
+    <section id="tab-seo" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <h2 class="font-bold text-lg">🔍 Website SEO + 2026 AI Search (GEO) Auditor</h2>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="seoUrlInput" type="url" class="flex-1 bg-obsidian border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm" placeholder="https://badoza.store" />
+          <button onclick="runSeoAudit()" id="seoScanBtn" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-bold text-sm">Run Live Audit</button>
+        </div>
+        <p class="text-[11px] text-gray-400">Uses Google PageSpeed Insights v5 API (add free key in ⚙️ APIs for 25,000/day quota) or your Render backend crawler if connected, plus deterministic SEO/GEO rules.</p>
+
+        <div id="seoResults" class="space-y-3"></div>
+      </div>
+
+      <!-- 2026 USP: GEO llms.txt & LocalBusiness Schema Generator -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 class="font-bold text-base">🤖 1-Click GEO (`llms.txt`) & LocalBusiness Schema Generator</h3>
+            <p class="text-xs text-gray-400">Helps Gemini, ChatGPT & Google AI Mode recommend your business for local queries.</p>
+          </div>
+          <button onclick="generateGeoAssets()" class="text-xs px-3.5 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">Generate Assets</button>
+        </div>
+        <div class="grid md:grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-semibold text-amber-300">Save as /llms.txt in website root</span>
+              <button onclick="copyText('llmsOutput')" class="text-[11px] text-emerald-400 hover:underline">Copy</button>
+            </div>
+            <textarea id="llmsOutput" rows="8" class="w-full bg-obsidian border border-gray-800 rounded-xl p-3 text-xs font-mono text-gray-300"></textarea>
+          </div>
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-semibold text-amber-300">Paste inside &lt;head&gt; (JSON-LD Schema)</span>
+              <button onclick="copyText('schemaOutput')" class="text-[11px] text-emerald-400 hover:underline">Copy</button>
+            </div>
+            <textarea id="schemaOutput" rows="8" class="w-full bg-obsidian border border-gray-800 rounded-xl p-3 text-xs font-mono text-gray-300"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LOCAL RIVAL RADAR ==================== -->
+    <section id="tab-rivals" class="tab-panel hidden space-y-4">
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-lg">🗺️ Hyper-Local Rival Radar (Pin-Code Intelligence)</h2>
+            <p class="text-xs text-gray-400">Live OpenStreetMap scan + direct Indian Meta Ad Library spy links + AI weakness counter-moves.</p>
+          </div>
+          <div class="flex gap-2 items-center">
+            <select id="rivalRadius" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs">
+              <option value="5">5 km radius</option>
+              <option value="15" selected>15 km radius</option>
+              <option value="30">30 km radius</option>
+              <option value="60">60 km (District)</option>
+            </select>
+            <button onclick="scanLocalRivals()" id="scanRivalBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-bold text-xs">📡 Live Radar Scan</button>
+          </div>
+        </div>
+
+        <div id="rivalMap"></div>
+
+        <!-- Add Custom Rival -->
+        <form onsubmit="event.preventDefault(); addManualRival();" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2">
+          <input id="manRivalName" required placeholder="Add specific rival name..." class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="manRivalArea" required placeholder="Location / City (e.g. Belagavi)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="manRivalWeakness" placeholder="Observed weakness / 1-star complaint" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+          <button type="submit" class="rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-semibold py-2">+ Add Rival</button>
+        </form>
+
+        <div id="rivalList" class="grid sm:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: REELS, BOOST PREDICTOR & AD STUDIO ==================== -->
+    <section id="tab-reels" class="tab-panel hidden space-y-4">
+      <!-- Boost Predictor -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex justify-between items-center flex-wrap gap-2">
+          <div>
+            <h2 class="font-bold text-lg">🚀 "Which Reel to Boost" Predictor (Math Engine)</h2>
+            <p class="text-xs text-gray-400">Ranks Reels by Shares, Saves & Watch Completion—never waste money boosting weak videos.</p>
+          </div>
+          <button onclick="openModal('reelModal')" class="text-xs px-3.5 py-2 rounded-xl bg-emerald-500 text-obsidian font-bold">+ Add Reel Metrics</button>
+        </div>
+        <div id="boostWinnerBanner"></div>
+        <div id="reelsList" class="grid sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Next Week Vernacular Reel Planner -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-base">🎬 Next Week Reel Planner (Regional India Ready)</h3>
+            <p class="text-xs text-gray-400">Generates 4 high-retention scripts tailored to your services/overstock & local language.</p>
+          </div>
+          <div class="flex gap-2">
+            <select id="reelLang" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs">
+              <option>English</option>
+              <option>Kannada + English (Kanglish)</option>
+              <option>Hindi + English (Hinglish)</option>
+              <option>Marathi</option>
+              <option>Kannada</option>
+            </select>
+            <button onclick="generateWeeklyReels()" id="genReelsBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-obsidian font-bold text-xs">✨ Plan Next Week</button>
+          </div>
+        </div>
+        <div id="weeklyReelsOutput" class="grid sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Ad Builder & Click-to-WhatsApp Studio -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <h3 class="font-bold text-base">📢 Geo-Fenced Meta Ad Studio & Click-to-WhatsApp Builder</h3>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="space-y-2.5">
+            <input id="adHeadline" oninput="renderAdPreview()" value="Custom Website & App for Your Business in 7 Days" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" placeholder="Ad Headline" />
+            <textarea id="adCopy" oninput="renderAdPreview()" rows="3" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" placeholder="Primary Ad Copy">Belagavi & Gokak business owners! Stop losing customers to competitors. Get a mobile-first site + Google Maps SEO by Badoza Tech Solutions.</textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] text-gray-400">Daily Budget (₹ INR)</label>
+                <input id="adBudget" type="number" oninput="renderAdPreview()" value="300" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] text-gray-400">Geo-Fence Radius (km)</label>
+                <input id="adRadius" type="number" oninput="renderAdPreview()" value="15" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <input id="adWhatsapp" oninput="renderAdPreview()" placeholder="WhatsApp Number with 91 (e.g. 919876543210)" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="aiPolishAd()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold">✨ AI Improve Copy</button>
+              <button onclick="copyWhatsAppLink()" class="px-3.5 py-2 rounded-xl bg-green-600/20 text-green-300 border border-green-500/30 text-xs font-semibold">💬 Copy wa.me Link</button>
+              <button onclick="publishMetaAdDraft()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">🚀 Publish PAUSED Meta Ad</button>
+            </div>
+          </div>
+
+          <!-- Mobile Ad Preview Card -->
+          <div class="bg-obsidian border border-gray-800 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="prevBizName" class="font-bold text-white">Badoza Tech Solutions</span>
+              <span class="text-[10px] text-gray-400">Sponsored · Instagram Reels</span>
+            </div>
+            <div class="h-36 rounded-xl bg-gradient-to-br from-emerald-900/70 via-obsidian to-amber-900/50 border border-emerald-500/20 p-4 flex flex-col justify-end">
+              <div id="prevHeadline" class="font-black text-base text-white leading-snug"></div>
+              <div id="prevAreaTag" class="text-[11px] text-emerald-300 mt-1"></div>
+            </div>
+            <p id="prevCopy" class="text-xs text-gray-300"></p>
+            <div class="flex items-center justify-between bg-emerald-500/15 border border-emerald-500/30 rounded-xl px-3 py-2">
+              <span class="text-xs font-bold text-emerald-300">Chat on WhatsApp</span>
+              <span id="prevEstReach" class="text-[11px] text-amber-300"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: INVENTORY STOCK-TO-AD & MINI CRM ==================== -->
+    <section id="tab-ops" class="tab-panel hidden space-y-4">
+      <!-- Inventory & Stock-to-Ad -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex justify-between items-center flex-wrap gap-2">
+          <div>
+            <h2 class="font-bold text-lg">📦 Inventory / Service Capacity & Stock-to-Ad Loop</h2>
+            <p class="text-xs text-gray-400">Stock = 0 triggers Ad Pause. Stock stagnant 21+ days triggers Clearance Reel & Boost.</p>
+          </div>
+          <button onclick="openModal('skuModal')" class="text-xs px-3.5 py-2 rounded-xl bg-emerald-500 text-obsidian font-bold">+ Add SKU / Package</button>
+        </div>
+        <div id="stockAlertsBox" class="space-y-2"></div>
+        <div id="skuList" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Mini WhatsApp CRM -->
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex justify-between items-center flex-wrap gap-2">
+          <div>
+            <h3 class="font-bold text-base">🤝 Mini WhatsApp Lead CRM (1-Tap Follow-Up)</h3>
+            <p class="text-xs text-gray-400">Never drop a warm lead. Tap WhatsApp to send a personalized follow-up instantly.</p>
+          </div>
+        </div>
+        <form onsubmit="event.preventDefault(); addLead();" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="leadName" required placeholder="Client Name" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="leadPhone" required placeholder="WhatsApp (e.g. 9198...)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+          <input id="leadNeed" required placeholder="Need (e.g. Website / Hing Bulk)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2 text-xs" />
+          <button type="submit" class="rounded-xl bg-emerald-500 text-obsidian font-bold text-xs py-2">+ Save Lead</button>
+        </form>
+        <div id="leadsList" class="space-y-2"></div>
+      </div>
+
+      <!-- Backup / Restore -->
+      <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-gray-400">Data stored locally on your device (100% free & private).</span>
+        <div class="flex gap-2">
+          <button onclick="exportData()" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700">⬇️ Export JSON</button>
+          <label class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 cursor-pointer">
+            ⬆️ Import JSON
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-gray-500 pt-4 pb-6">
+      Built with Business Jarvis OS · Powered by <a href="https://badoza.store" target="_blank" class="text-emerald-400 hover:underline">Badoza Tech Solutions</a>
+    </footer>
+  </main>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 glass border-t border-gray-800 flex justify-around py-2 px-1">
+    <button onclick="switchTab('jarvis')" data-tab="jarvis" class="mob-tab flex flex-col items-center text-[10px] font-semibold text-emerald-400">
+      <span class="text-lg">🎙️</span>Jarvis
+    </button>
+    <button onclick="switchTab('seo')" data-tab="seo" class="mob-tab flex flex-col items-center text-[10px] text-gray-400">
+      <span class="text-lg">🔍</span>SEO
+    </button>
+    <button onclick="switchTab('rivals')" data-tab="rivals" class="mob-tab flex flex-col items-center text-[10px] text-gray-400">
+      <span class="text-lg">🗺️</span>Rivals
+    </button>
+    <button onclick="switchTab('reels')" data-tab="reels" class="mob-tab flex flex-col items-center text-[10px] text-gray-400">
+      <span class="text-lg">🎬</span>Reels
+    </button>
+    <button onclick="switchTab('ops')" data-tab="ops" class="mob-tab flex flex-col items-center text-[10px] text-gray-400">
+      <span class="text-lg">📦</span>Stock
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- API SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-md w-full p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">⚙️ API Keys & Backend Settings</h3>
+        <button onclick="closeModal('settingsModal')" class="text-gray-400 text-lg">&times;</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="text-gray-300 font-semibold block mb-1">Gemini API Key (from Google AI Studio)</label>
+          <input id="cfgGeminiKey" type="password" placeholder="AIzaSy..." class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="text-gray-300 font-semibold block mb-1">Gemini Model</label>
+          <select id="cfgGeminiModel" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest / Ultra Cheap)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (Balanced Agentic)</option>
+            <option value="gemini-3.8-flash" selected>gemini-3.8-flash (Best Strategy)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Gemini 4 Fast)</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-gray-300 font-semibold block mb-1">Optional: Google PageSpeed Insights Key (Free)</label>
+          <input id="cfgPsiKey" type="password" placeholder="Leave blank or paste free Cloud API key" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <div>
+          <label class="text-gray-300 font-semibold block mb-1">Optional: Render Backend URL</label>
+          <input id="cfgBackendUrl" type="url" placeholder="https://business-jarvis-api.onrender.com" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-gray-400 block mb-1">Meta Ad Account ID</label>
+            <input id="cfgMetaAdAcc" placeholder="1234567890" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">Meta Access Token</label>
+            <input id="cfgMetaToken" type="password" placeholder="EAAG..." class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+      </div>
+      <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-obsidian font-bold text-sm">Save Settings</button>
+    </div>
+  </div>
+
+  <!-- BUSINESS PROFILE MODAL -->
+  <div id="bizModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-md w-full p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">🏢 Business Workspace Profile</h3>
+        <button onclick="closeModal('bizModal')" class="text-gray-400 text-lg">&times;</button>
+      </div>
+      <div id="bizSwitcherList" class="flex flex-wrap gap-2"></div>
+      <hr class="border-gray-800" />
+      <form onsubmit="event.preventDefault(); saveBusinessProfile();" class="space-y-2.5 text-xs">
+        <input id="bizName" required placeholder="Business Name" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <input id="bizCategory" required placeholder="Category (e.g. IT Agency, Cafe, Packaged Foods)" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <input id="bizWebsite" type="url" placeholder="Website URL (https://...)" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="bizCity" required placeholder="City (e.g. Gokak)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="bizPincode" required placeholder="Pincode (e.g. 591307)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="bizLat" type="number" step="any" required placeholder="Latitude" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="bizLng" type="number" step="any" required placeholder="Longitude" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <input id="bizServices" placeholder="Key Products/Services (comma separated)" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <div class="flex gap-2">
+          <button type="button" onclick="useMyGPS()" class="flex-1 py-2 rounded-xl bg-gray-800 border border-gray-700">📍 Use Phone GPS</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-emerald-500 text-obsidian font-bold">Save / Add Business</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD REEL MODAL -->
+  <div id="reelModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-md w-full p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">🎬 Add Instagram Reel Metrics</h3>
+        <button onclick="closeModal('reelModal')" class="text-gray-400 text-lg">&times;</button>
+      </div>
+      <form onsubmit="event.preventDefault(); addReel();" class="space-y-2.5 text-xs">
+        <input id="rTitle" required placeholder="Reel Title / Hook" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="rReach" type="number" required placeholder="Reach (e.g. 4200)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="rShares" type="number" required placeholder="Shares (e.g. 95)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="rSaved" type="number" required placeholder="Saves (e.g. 140)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="rComments" type="number" required placeholder="Comments (e.g. 28)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="rWatch" type="number" step="0.1" required placeholder="Avg Watch Sec (e.g. 14)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="rDuration" type="number" step="0.1" required placeholder="Total Sec (e.g. 18)" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-obsidian font-bold">Score Reel</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD SKU MODAL -->
+  <div id="skuModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-md w-full p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">📦 Add Product SKU / Service Slot</h3>
+        <button onclick="closeModal('skuModal')" class="text-gray-400 text-lg">&times;</button>
+      </div>
+      <form onsubmit="event.preventDefault(); addSku();" class="space-y-2.5 text-xs">
+        <input id="sName" required placeholder="SKU or Service Name" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-3 gap-2">
+          <input id="sQty" type="number" required placeholder="Qty / Slots" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="sDays" type="number" required placeholder="Days Unsold" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+          <input id="sMargin" type="number" required placeholder="Margin ₹" class="bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        </div>
+        <input id="sAdSet" placeholder="Linked Meta Ad Set ID (optional)" class="w-full bg-obsidian border border-gray-700 rounded-xl px-3 py-2" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-obsidian font-bold">Save SKU</button>
+      </form>
+    </div>
+  </div>
+
+<script>
+// ==================== STATE & DEFAULT BADOZA PROFILE ====================
+const STORAGE_KEY = 'business_jarvis_os_v1';
+
+const DEFAULT_STATE = {
+  settings: {
+    geminiKey: '',
+    geminiModel: 'gemini-3.8-flash',
+    psiKey: '',
+    backendUrl: '',
+    metaAdAcc: '',
+    metaToken: ''
+  },
+  activeBizId: 'badoza-tech',
+  businesses: [
+    {
+      id: 'badoza-tech',
+      name: 'Badoza Tech Solutions',
+      category: 'Software & Digital Transformation Agency',
+      website: 'https://badoza.store',
+      city: 'Gokak & Belagavi, Karnataka',
+      pincode: '591307',
+      lat: 16.1691,
+      lng: 74.8239,
+      services: 'Full-Stack Web & Mobile Apps, Enterprise Microsoft Entra ID & Cloud Governance, E-Commerce Stores, Local SEO & Digital Branding',
+      seoReport: null,
+      rivals: [
+        { name: 'Local Web Agency Belagavi', area: 'Belagavi (55 km)', lat: 15.8497, lng: 74.4977, weakness: 'Slow WordPress templates, poor mobile speed & no AI automation', distanceKm: 54 },
+        { name: 'Hubballi Digital Marketing Co', area: 'Hubballi (90 km)', lat: 15.3647, lng: 75.1240, weakness: 'High monthly retainers with slow support turnaround', distanceKm: 88 }
+      ],
+      reels: [
+        { id: 'r1', title: 'How a Belagavi Cafe 3x Orders With Mobile-First Website', reach: 4800, shares: 112, saved: 165, comments: 31, avgWatch: 16, duration: 20 },
+        { id: 'r2', title: '3 Website Mistakes Costing Local Shops Daily Customers', reach: 2600, shares: 34, saved: 52, comments: 11, avgWatch: 11, duration: 22 }
+      ],
+      skus: [
+        { id: 's1', name: 'SMB Website + Local SEO Launch Pack', qty: 6, daysUnsold: 5, margin: 12000, adSetId: 'adset_web_01' },
+        { id: 's2', name: 'Ready-Made E-Commerce Store Template Slots', qty: 18, daysUnsold: 26, margin: 9000, adSetId: 'adset_ecom_02' },
+        { id: 's3', name: 'Enterprise Entra ID Audit Slot (This Month)', qty: 0, daysUnsold: 0, margin: 35000, adSetId: 'adset_entra_03' }
+      ],
+      leads: [
+        { id: 'l1', name: 'Ramesh Patil (Retail Store)', phone: '919800000001', need: 'E-commerce website + Instagram ads', status: 'Warm' }
+      ],
+      mondayBrief: []
+    },
+    {
+      id: 'badoza-foods',
+      name: 'Badoza Foods (DONGARE HING)',
+      category: 'Packaged Foods & Cold-Pressed Beverages',
+      website: 'https://badoza.store',
+      city: 'Gokak, Karnataka',
+      pincode: '591307',
+      lat: 16.1691,
+      lng: 74.8239,
+      services: 'DONGARE HING (Lab-Tested Pure Asafoetida), Pure Press Cold-Pressed Juices, Kardant Bar Energy Bars',
+      seoReport: null,
+      rivals: [],
+      reels: [],
+      skus: [
+        { id: 'f1', name: 'DONGARE HING 50g Zipper Pouch', qty: 120, daysUnsold: 24, margin: 45, adSetId: 'adset_hing_01' }
+      ],
+      leads: [],
+      mondayBrief: []
+    }
+  ]
+};
+
+let state = loadState();
+let mapInstance = null;
+let mapLayerGroup = null;
+let recognition = null;
+let isListening = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : structuredClone(DEFAULT_STATE);
+  } catch { return structuredClone(DEFAULT_STATE); }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  renderAll();
+}
+
+function activeBiz() {
+  return state.businesses.find(b => b.id === state.activeBizId) || state.businesses[0];
+}
+
+// ==================== NAVIGATION & MODALS ====================
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    const active = btn.dataset.tab === tabId;
+    btn.className = `tab-btn px-4 py-2 rounded-xl text-sm font-semibold ${active ? 'bg-emerald-500 text-obsidian' : 'bg-gray-800 text-gray-300'}`;
+  });
+  document.querySelectorAll('.mob-tab').forEach(btn => {
+    const active = btn.dataset.tab === tabId;
+    btn.className = `mob-tab flex flex-col items-center text-[10px] font-semibold ${active ? 'text-emerald-400' : 'text-gray-400'}`;
+  });
+
+  if (tabId === 'rivals') {
+    setTimeout(() => { initMap(); mapInstance.invalidateSize(); }, 150);
+  }
+}
+
+function openModal(id) {
+  if (id === 'settingsModal') {
+    document.getElementById('cfgGeminiKey').value = state.settings.geminiKey || '';
+    document.getElementById('cfgGeminiModel').value = state.settings.geminiModel || 'gemini-3.8-flash';
+    document.getElementById('cfgPsiKey').value = state.settings.psiKey || '';
+    document.getElementById('cfgBackendUrl').value = state.settings.backendUrl || '';
+    document.getElementById('cfgMetaAdAcc').value = state.settings.metaAdAcc || '';
+    document.getElementById('cfgMetaToken').value = state.settings.metaToken || '';
+  }
+  if (id === 'bizModal') {
+    const b = activeBiz();
+    document.getElementById('bizName').value = b.name;
+    document.getElementById('bizCategory').value = b.category;
+    document.getElementById('bizWebsite').value = b.website || '';
+    document.getElementById('bizCity').value = b.city;
+    document.getElementById('bizPincode').value = b.pincode;
+    document.getElementById('bizLat').value = b.lat;
+    document.getElementById('bizLng').value = b.lng;
+    document.getElementById('bizServices').value = b.services || '';
+    document.getElementById('bizSwitcherList').innerHTML = state.businesses.map(item => `
+      <button onclick="selectBiz('${item.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${item.id === b.id ? 'bg-emerald-500 text-obsidian' : 'bg-gray-800 text-gray-300'}">${item.name}</button>
+    `).join('');
+  }
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function saveSettings() {
+  state.settings = {
+    geminiKey: document.getElementById('cfgGeminiKey').value.trim(),
+    geminiModel: document.getElementById('cfgGeminiModel').value,
+    psiKey: document.getElementById('cfgPsiKey').value.trim(),
+    backendUrl: document.getElementById('cfgBackendUrl').value.trim().replace(/\/$/, ''),
+    metaAdAcc: document.getElementById('cfgMetaAdAcc').value.trim(),
+    metaToken: document.getElementById('cfgMetaToken').value.trim()
+  };
+  saveState();
+  closeModal('settingsModal');
+  appendChat('JARVIS OS', state.settings.geminiKey ? `Connected to Gemini (${state.settings.geminiModel}). Voice & AI Strategist active.` : 'Saved. Running in zero-cost Local Deterministic Mode.');
+}
+
+function selectBiz(id) {
+  state.activeBizId = id;
+  saveState();
+  closeModal('bizModal');
+}
+
+function saveBusinessProfile() {
+  const name = document.getElementById('bizName').value.trim();
+  let existing = state.businesses.find(b => b.name.toLowerCase() === name.toLowerCase());
+  const data = {
+    name,
+    category: document.getElementById('bizCategory').value.trim(),
+    website: document.getElementById('bizWebsite').value.trim(),
+    city: document.getElementById('bizCity').value.trim(),
+    pincode: document.getElementById('bizPincode').value.trim(),
+    lat: parseFloat(document.getElementById('bizLat').value) || 16.1691,
+    lng: parseFloat(document.getElementById('bizLng').value) || 74.8239,
+    services: document.getElementById('bizServices').value.trim()
+  };
+  if (existing) {
+    Object.assign(existing, data);
+    state.activeBizId = existing.id;
+  } else {
+    const id = 'biz_' + Date.now();
+    state.businesses.push({ id, ...data, seoReport: null, rivals: [], reels: [], skus: [], leads: [], mondayBrief: [] });
+    state.activeBizId = id;
+  }
+  saveState();
+  closeModal('bizModal');
+}
+
+function useMyGPS() {
+  if (!navigator.geolocation) return alert('GPS not supported on this device.');
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('bizLat').value = pos.coords.latitude.toFixed(5);
+    document.getElementById('bizLng').value = pos.coords.longitude.toFixed(5);
+  }, () => alert('Enable location permission to capture GPS coordinates.'));
+}
+
+// ==================== CORE GEMINI REST CALLER ====================
+async function callGemini(prompt, systemInstruction = '') {
+  const key = state.settings.geminiKey;
+  const model = state.settings.geminiModel || 'gemini-3.8-flash';
+  const backend = state.settings.backendUrl;
+
+  if (!key && !backend) return null; // Triggers local fallback
+
+  const endpoint = backend
+    ? `${backend}/api/gemini`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+
+  const payload = {
+    model,
+    systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.45 }
+  };
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini API Error (${res.status}): ${errText.slice(0, 160)}`);
+  }
+  const data = await res.json();
+  return data.text || data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated.';
+}
+
+// ==================== BUSINESS CONTEXT SNAPSHOT ====================
+function buildBusinessSnapshot() {
+  const b = activeBiz();
+  const boost = computeBestReel(b.reels);
+  const stockAlerts = computeStockTriggers(b.skus);
+  return {
+    business: { name: b.name, category: b.category, website: b.website, city: b.city, pincode: b.pincode, services: b.services },
+    seo: b.seoReport || { status: 'Not scanned yet' },
+    topBoostReel: boost,
+    stockAlerts,
+    rivals: b.rivals.slice(0, 6),
+    leadsCount: b.leads.length
+  };
+}
+
+// ==================== VOICE COMMAND + ASK ANYTHING JARVIS ====================
+function toggleVoiceJarvis() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert('Voice recognition requires Chrome on Android/Desktop or Safari on iOS over HTTPS.');
+    return;
+  }
+  if (isListening && recognition) {
+    recognition.stop();
+    return;
+  }
+  recognition = new SpeechRec();
+  recognition.lang = 'en-IN';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('voiceBtn').classList.add('listening-pulse');
+    document.getElementById('voiceStatus').classList.remove('hidden');
+  };
+  recognition.onend = () => {
+    isListening = false;
+    document.getElementById('voiceBtn').classList.remove('listening-pulse');
+    document.getElementById('voiceStatus').classList.add('hidden');
+  };
+  recognition.onerror = (e) => {
+    appendChat('SYSTEM', `Voice error: ${e.error}. Ensure microphone permission is allowed.`);
+  };
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    askJarvis(transcript);
+  };
+  recognition.start();
+}
+
+function speakText(text) {
+  if (!document.getElementById('autoSpeakToggle').checked || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const clean = text.replace(/[*#`_]/g, '').slice(0, 650);
+  const utter = new SpeechSynthesisUtterance(clean);
+  utter.lang = 'en-IN';
+  utter.rate = 1.03;
+  window.speechSynthesis.speak(utter);
+}
+
+function stopSpeaking() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function appendChat(sender, text) {
+  const log = document.getElementById('chatLog');
+  const isUser = sender === 'YOU';
+  const div = document.createElement('div');
+  div.className = isUser
+    ? 'bg-emerald-500/15 border border-emerald-500/30 rounded-2xl p-3 ml-8 text-emerald-100'
+    : 'bg-gray-800/80 rounded-2xl p-3 mr-4 text-gray-200 whitespace-pre-wrap';
+  div.innerHTML = `<span class="text-[10px] font-bold block mb-1 ${isUser ? 'text-emerald-400' : 'text-amber-400'}">${sender}</span>${escapeHtml(text)}`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function askJarvis(query) {
+  if (!query || !query.trim()) return;
+  appendChat('YOU', query);
+
+  const snap = buildBusinessSnapshot();
+  const sys = `You are Business Jarvis, an elite Chief Growth Officer & CTO for ${snap.business.name} in ${snap.business.city}, India.
+You have live access to their full business dashboard JSON: ${JSON.stringify(snap)}.
+Answer concisely in crisp bullet points (under 180 words unless asked for full scripts). Give specific, actionable Indian market advice (INR budgets, pin-code targeting, WhatsApp CTAs, SEO/GEO fixes, rival counter-moves). You can also answer any general question accurately.`;
+
+  try {
+    const aiReply = await callGemini(query, sys);
+    if (aiReply) {
+      appendChat('JARVIS AI', aiReply);
+      speakText(aiReply);
+    } else {
+      // Deterministic Zero-API Voice Brain
+      const reply = localJarvisAnswer(query, snap);
+      appendChat('JARVIS (LOCAL MODE)', reply);
+      speakText(reply);
+    }
+  } catch (err) {
+    appendChat('ERROR', err.message + ' — Falling back to Local Mode.');
+    const fallback = localJarvisAnswer(query, snap);
+    appendChat('JARVIS (LOCAL MODE)', fallback);
+  }
+}
+
+function localJarvisAnswer(q, snap) {
+  const lower = q.toLowerCase();
+  if (lower.includes('boost') || lower.includes('reel')) {
+    const w = snap.topBoostReel.winner;
+    return w
+      ? `Top Reel to boost for ${snap.business.name}: "${w.title}" (Boost Score ${w.boostScore}/100, Save Rate ${w.saveRate}%). Recommended budget: ₹${snap.topBoostReel.budget}/day geo-fenced within 15 km of ${snap.business.city}.`
+      : `Add at least one Reel's metrics in the Reels tab so I can calculate your statistical winner.`;
+  }
+  if (lower.includes('stock') || lower.includes('inventory')) {
+    return snap.stockAlerts.length
+      ? `Found ${snap.stockAlerts.length} Stock-to-Ad triggers:\n` + snap.stockAlerts.map(a => `• [${a.type}] ${a.message}`).join('\n')
+      : `All inventory levels look healthy—no ads need pausing or clearance pushes today.`;
+  }
+  if (lower.includes('rival') || lower.includes('competitor')) {
+    return snap.rivals.length
+      ? `Tracking ${snap.rivals.length} rivals near ${snap.business.city}. Top gap to exploit: ${snap.rivals[0].name} — "${snap.rivals[0].weakness || 'Run Live Radar Scan & check Meta Ad Library'}". Launch a local proof Reel targeting their area.`
+      : `Open the Rival Radar tab and tap Live Radar Scan to map competitors around ${snap.business.city}.`;
+  }
+  return `Monday Snapshot for ${snap.business.name}:\n• SEO Score: ${snap.seo.seoScore ?? 'Not scanned yet — run SEO audit'}\n• Best Reel to Boost: ${snap.topBoostReel.winner?.title || 'None yet'}\n• Stock-to-Ad Alerts: ${snap.stockAlerts.length}\n• Tracked Rivals: ${snap.rivals.length}\n\n(Add your free Gemini API key in ⚙️ APIs to unlock full Ask-Anything AI & custom scripts.)`;
+}
+
+// ==================== MONDAY MORNING BRIEF ====================
+async function generateMondayBrief() {
+  const b = activeBiz();
+  const snap = buildBusinessSnapshot();
+  const items = [];
+
+  if (!b.seoReport || b.seoReport.seoScore < 85) {
+    items.push({ type: 'SEO + GEO', title: 'Fix Website SEO & Upload /llms.txt', detail: `Current score: ${b.seoReport?.seoScore ?? 'Unscanned'}. Generate JSON-LD LocalBusiness schema + llms.txt in the SEO tab to rank in Google & AI Search.`, status: 'PENDING' });
+  }
+  if (snap.topBoostReel.winner) {
+    items.push({ type: 'BOOST REEL', title: `Boost "${snap.topBoostReel.winner.title}"`, detail: `Score ${snap.topBoostReel.winner.boostScore}/100. Run ₹${snap.topBoostReel.budget}/day Click-to-WhatsApp ad targeting 15 km around ${b.city}.`, status: 'PENDING' });
+  }
+  snap.stockAlerts.forEach(a => {
+    items.push({ type: a.type, title: a.sku, detail: a.message, status: 'PENDING' });
+  });
+  if (b.rivals.length > 0) {
+    items.push({ type: 'RIVAL MOVE', title: `Counter ${b.rivals[0].name}`, detail: `Exploit weakness: "${b.rivals[0].weakness || 'Offer faster local delivery & WhatsApp support'}". Film a 20-sec proof Reel this week.`, status: 'PENDING' });
+  }
+
+  // Enrich with Gemini if key available
+  if (state.settings.geminiKey || state.settings.backendUrl) {
+    try {
+      const aiTip = await callGemini(`Give 1 high-leverage growth move this week for ${b.name} (${b.category}) in ${b.city} based on: ${JSON.stringify(snap)}. Keep it to 2 sentences.`);
+      if (aiTip) items.unshift({ type: 'GEMINI AI PRIORITY', title: 'Top Strategic Move This Week', detail: aiTip, status: 'PENDING' });
+    } catch {}
+  }
+
+  b.mondayBrief = items;
+  saveState();
+}
+
+function toggleBriefStatus(idx) {
+  const b = activeBiz();
+  b.mondayBrief[idx].status = b.mondayBrief[idx].status === 'APPROVED' ? 'PENDING' : 'APPROVED';
+  saveState();
+}
+
+function readBriefAloud() {
+  const b = activeBiz();
+  if (!b.mondayBrief.length) generateMondayBrief();
+  const summary = `Good morning! Here is your Monday Brief for ${b.name}. ` +
+    b.mondayBrief.map((m, i) => `Action ${i + 1}: ${m.title}. ${m.detail}`).join(' ');
+  speakText(summary);
+}
+
+// ==================== SEO + GEO AUDITOR ====================
+async function runSeoAudit() {
+  const b = activeBiz();
+  const url = document.getElementById('seoUrlInput').value.trim() || b.website;
+  if (!url) return alert('Enter a website URL first.');
+  const btn = document.getElementById('seoScanBtn');
+  btn.disabled = true; btn.textContent = 'Scanning...';
+
+  let report = null;
+
+  // 1. Try Render Backend Raw HTML Crawler if configured
+  if (state.settings.backendUrl) {
+    try {
+      const r = await fetch(`${state.settings.backendUrl}/api/seo-audit?url=${encodeURIComponent(url)}`);
+      if (r.ok) report = await r.json();
+    } catch {}
+  }
+
+  // 2. Try Google PageSpeed Insights v5 API (CORS-friendly directly from browser)
+  if (!report) {
+    try {
+      const keyParam = state.settings.psiKey ? `&key=${encodeURIComponent(state.settings.psiKey)}` : '';
+      const psiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}&category=SEO&category=PERFORMANCE&strategy=mobile${keyParam}`;
+      const res = await fetch(psiUrl);
+      if (res.ok) {
+        const data = await res.json();
+        const cats = data.lighthouseResult?.categories || {};
+        const audits = data.lighthouseResult?.audits || {};
+        const seoScore = Math.round((cats.seo?.score || 0.75) * 100);
+        const perfScore = Math.round((cats.performance?.score || 0.7) * 100);
+        const issues = Object.values(audits)
+          .filter(a => a.score !== null && a.score < 0.9 && a.title)
+          .slice(0, 6)
+          .map(a => ({ severity: a.score < 0.5 ? 'HIGH' : 'MEDIUM', issue: a.title, fix: a.displayValue || 'Optimize mobile asset / metadata.' }));
+
+        report = { source: 'Google PageSpeed Insights v5 (Live)', url, seoScore, perfScore, issues, scannedAt: new Date().toLocaleString() };
+      }
+    } catch {}
+  }
+
+  // 3. Deterministic Instant Checklist Fallback (if PSI keyless hits HTTP 429)
+  if (!report) {
+    const isHttps = url.startsWith('https://');
+    report = {
+      source: 'Instant Deterministic Audit (Add free PSI key in ⚙️ APIs or Render URL for deep Lighthouse crawl)',
+      url,
+      seoScore: isHttps ? 74 : 58,
+      perfScore: 72,
+      scannedAt: new Date().toLocaleString(),
+      issues: [
+        { severity: 'HIGH', issue: 'Add LocalBusiness JSON-LD Schema', fix: `Inject JSON-LD schema with "${b.city}" and pincode ${b.pincode} below.` },
+        { severity: 'HIGH', issue: 'Add /llms.txt for 2026 AI Search (GEO)', fix: 'Upload the generated llms.txt to your root domain so Gemini & ChatGPT cite you.' },
+        { severity: 'MEDIUM', issue: 'Target Page-2 Local Keywords', fix: `Put "${b.category} in ${b.city}" inside your H1 and <title> tag.` },
+        ...(!isHttps ? [{ severity: 'HIGH', issue: 'Missing HTTPS SSL', fix: 'Enable free HTTPS via GitHub Pages or Cloudflare.' }] : [])
+      ]
+    };
+  }
+
+  // Optional Gemini Rewrite Enhancement
+  if (state.settings.geminiKey || state.settings.backendUrl) {
+    try {
+      const aiFix = await callGemini(`Website: ${url} for ${b.name} (${b.category}, ${b.city}). SEO Score: ${report.seoScore}. Write an exact high-CTR SEO <title> (under 60 chars), <meta description> (under 155 chars), and 3 local keywords to rank #1.`);
+      report.aiRecommendation = aiFix;
+    } catch {}
+  }
+
+  b.seoReport = report;
+  saveState();
+  generateGeoAssets();
+  btn.disabled = false; btn.textContent = 'Run Live Audit';
+}
+
+function generateGeoAssets() {
+  const b = activeBiz();
+  const llms = `# ${b.name}\n> ${b.category} serving ${b.city} (PIN: ${b.pincode}).\n\n## Core Offerings\n${(b.services || b.category).split(',').map(s => `- ${s.trim()}`).join('\n')}\n\n## Official Website\n- Home: ${b.website || 'https://example.com'}\n\n## Why Customers Choose ${b.name}\n- Locally accessible in ${b.city}\n- Fast WhatsApp response and transparent pricing`;
+
+  const schema = `<script type="application/ld+json">\n${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": b.name,
+    "description": b.services || b.category,
+    "url": b.website || "",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": b.city,
+      "postalCode": b.pincode,
+      "addressCountry": "IN"
+    },
+    "geo": { "@type": "GeoCoordinates", "latitude": b.lat, "longitude": b.lng }
+  }, null, 2)}\n<\/script>`;
+
+  document.getElementById('llmsOutput').value = llms;
+  document.getElementById('schemaOutput').value = schema;
+}
+
+// ==================== LOCAL RIVAL RADAR (LEAFLET + OVERPASS OSM) ====================
+function initMap() {
+  const b = activeBiz();
+  if (!mapInstance) {
+    mapInstance = L.map('rivalMap').setView([b.lat, b.lng], 11);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(mapInstance);
+    mapLayerGroup = L.layerGroup().addTo(mapInstance);
+  }
+  renderMapMarkers();
+}
+
+function renderMapMarkers() {
+  if (!mapInstance || !mapLayerGroup) return;
+  const b = activeBiz();
+  mapLayerGroup.clearLayers();
+  mapInstance.setView([b.lat, b.lng], 11);
+
+  const radiusMeters = (parseInt(document.getElementById('rivalRadius').value) || 15) * 1000;
+  L.circle([b.lat, b.lng], { radius: radiusMeters, color: '#10b981', fillOpacity: 0.08 }).addTo(mapLayerGroup);
+  L.marker([b.lat, b.lng]).addTo(mapLayerGroup).bindPopup(`<b>⭐ ${escapeHtml(b.name)} (You)</b>`);
+
+  b.rivals.forEach(r => {
+    if (r.lat && r.lng) {
+      L.circleMarker([r.lat, r.lng], { radius: 8, color: '#f59e0b', fillColor: '#ef4444', fillOpacity: 0.85 })
+        .addTo(mapLayerGroup)
+        .bindPopup(`<b>${escapeHtml(r.name)}</b><br>${escapeHtml(r.area || '')}`);
+    }
+  });
+}
+
+async function scanLocalRivals() {
+  const b = activeBiz();
+  const radiusKm = parseInt(document.getElementById('rivalRadius').value) || 15;
+  const btn = document.getElementById('scanRivalBtn');
+  btn.disabled = true; btn.textContent = 'Scanning OSM...';
+
+  try {
+    // Free public OpenStreetMap Overpass API — finds real nearby commercial POIs
+    const query = `[out:json][timeout:15];(node["name"]["shop"](around:${radiusKm * 1000},${b.lat},${b.lng});node["name"]["office"](around:${radiusKm * 1000},${b.lat},${b.lng});node["name"]["amenity"~"cafe|restaurant|clinic"](around:${radiusKm * 1000},${b.lat},${b.lng}););out body 18;`;
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query)
+    });
+    const data = await res.json();
+    const found = (data.elements || []).slice(0, 10).map(el => ({
+      name: el.tags.name,
+      area: el.tags['addr:city'] || el.tags.shop || el.tags.office || b.city,
+      lat: el.lat,
+      lng: el.lon,
+      distanceKm: haversineKm(b.lat, b.lng, el.lat, el.lon),
+      weakness: 'Tap Meta Ad Spy to inspect active offers & Google Maps reviews'
+    }));
+
+    if (found.length) {
+      b.rivals = [...found, ...b.rivals.filter(r => !found.some(f => f.name === r.name))].slice(0, 15);
+      saveState();
+      renderMapMarkers();
+    } else {
+      alert('No OSM POIs found in that exact radius—try increasing radius to 30–60 km or add rivals manually below.');
+    }
+  } catch (e) {
+    alert('Overpass OSM server busy—retry in 10 seconds or add rivals manually.');
+  }
+  btn.disabled = false; btn.textContent = '📡 Live Radar Scan';
+}
+
+function addManualRival() {
+  const b = activeBiz();
+  b.rivals.unshift({
+    name: document.getElementById('manRivalName').value.trim(),
+    area: document.getElementById('manRivalArea').value.trim(),
+    weakness: document.getElementById('manRivalWeakness').value.trim() || 'Analyze their Meta Ads & pricing',
+    lat: b.lat + (Math.random() - 0.5) * 0.08,
+    lng: b.lng + (Math.random() - 0.5) * 0.08,
+    distanceKm: Math.round(Math.random() * 12 + 1)
+  });
+  document.getElementById('manRivalName').value = '';
+  document.getElementById('manRivalArea').value = '';
+  document.getElementById('manRivalWeakness').value = '';
+  saveState();
+  renderMapMarkers();
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+}
+
+// ==================== REELS BOOST PREDICTOR & WEEKLY PLANNER ====================
+function computeBestReel(reels) {
+  const scored = (reels || []).map(r => {
+    const reach = Math.max(1, r.reach);
+    const shareRate = (r.shares / reach) * 100;
+    const saveRate = (r.saved / reach) * 100;
+    const commentRate = (r.comments / reach) * 100;
+    const watchRatio = r.duration > 0 ? Math.min(1.5, r.avgWatch / r.duration) : 0;
+    const boostScore = Number(Math.min(100, shareRate * 12 + saveRate * 10 + commentRate * 6 + watchRatio * 40).toFixed(1));
+    return { ...r, boostScore, saveRate: saveRate.toFixed(1), shareRate: shareRate.toFixed(1), watchPct: Math.round(watchRatio * 100) };
+  }).sort((a, b) => b.boostScore - a.boostScore);
+
+  const winner = scored[0] || null;
+  return { scored, winner, budget: winner && winner.boostScore >= 50 ? 400 : 250 };
+}
+
+function addReel() {
+  activeBiz().reels.push({
+    id: 'r_' + Date.now(),
+    title: document.getElementById('rTitle').value.trim(),
+    reach: +document.getElementById('rReach').value,
+    shares: +document.getElementById('rShares').value,
+    saved: +document.getElementById('rSaved').value,
+    comments: +document.getElementById('rComments').value,
+    avgWatch: +document.getElementById('rWatch').value,
+    duration: +document.getElementById('rDuration').value
+  });
+  saveState();
+  closeModal('reelModal');
+}
+
+async function generateWeeklyReels() {
+  const b = activeBiz();
+  const lang = document.getElementById('reelLang').value;
+  const btn = document.getElementById('genReelsBtn');
+  btn.disabled = true; btn.textContent = 'Planning...';
+  const out = document.getElementById('weeklyReelsOutput');
+
+  const stockAlerts = computeStockTriggers(b.skus);
+  const prompt = `Create 4 high-converting Instagram Reel plans for next week for "${b.name}" (${b.category}) in ${b.city}.
+Language style: ${lang}.
+Offerings: ${b.services}.
+Overstock/Priority triggers: ${JSON.stringify(stockAlerts)}.
+Return ONLY a valid JSON array of 4 objects with keys: day, title, hook, shots, cta.`;
+
+  let plans = null;
+  try {
+    const raw = await callGemini(prompt);
+    if (raw) {
+      const jsonMatch = raw.match(/\[[\s\S]*\]/);
+      if (jsonMatch) plans = JSON.parse(jsonMatch[0]);
+    }
+  } catch {}
+
+  if (!plans) {
+    plans = [
+      { day: 'Monday', title: 'Local Problem → Instant Solution', hook: `"Still losing ${b.city} customers because of slow service?"`, shots: '3s pain point → 10s live product/work demo → 5s result proof.', cta: 'DM "START" or tap WhatsApp link in bio!' },
+      { day: 'Wednesday', title: 'Behind-the-Scenes Trust Builder', hook: `"How we deliver quality at ${b.name}..."`, shots: 'Fast cuts of real team/process + customer review screenshot.', cta: 'Save this Reel & share with a local business owner.' },
+      { day: 'Friday', title: 'Priority / Overstock Spotlight', hook: `"Limited local offer this week in ${b.city}!"`, shots: `Feature ${stockAlerts[0]?.sku || b.services.split(',')[0]} with crisp price/value breakdown.`, cta: 'Tap WhatsApp to lock your slot before Sunday.' },
+      { day: 'Sunday', title: 'Myth Buster vs. Competitors', hook: '"Don’t pay extra before checking these 3 things..."', shots: 'Point to 3 quick text bullets on screen with upbeat regional audio.', cta: 'Follow for weekly local growth tips.' }
+    ];
+  }
+
+  out.innerHTML = plans.map(p => `
+    <div class="bg-obsidian border border-gray-800 rounded-2xl p-3.5 space-y-1.5 text-xs">
+      <div class="flex justify-between"><span class="text-amber-400 font-bold">${escapeHtml(p.day)}</span><span class="text-emerald-400">${escapeHtml(lang)}</span></div>
+      <div class="font-bold text-sm text-white">${escapeHtml(p.title)}</div>
+      <p class="text-gray-300"><b>3s Hook:</b> ${escapeHtml(p.hook)}</p>
+      <p class="text-gray-400"><b>Visuals:</b> ${escapeHtml(p.shots)}</p>
+      <p class="text-emerald-300"><b>CTA:</b> ${escapeHtml(p.cta)}</p>
+    </div>
+  `).join('');
+
+  btn.disabled = false; btn.textContent = '✨ Plan Next Week';
+}
+
+// ==================== AD STUDIO & META PUBLISHING ====================
+function renderAdPreview() {
+  const b = activeBiz();
+  const budget = +document.getElementById('adBudget').value || 300;
+  const radius = +document.getElementById('adRadius').value || 15;
+  document.getElementById('prevBizName').textContent = b.name;
+  document.getElementById('prevHeadline').textContent = document.getElementById('adHeadline').value;
+  document.getElementById('prevCopy').textContent = document.getElementById('adCopy').value;
+  document.getElementById('prevAreaTag').textContent = `📍 Geo-Fenced: ${radius} km around ${b.city} (${b.pincode})`;
+  document.getElementById('prevEstReach').textContent = `Est. ${(budget * 8).toLocaleString()}–${(budget * 18).toLocaleString()} local views/day`;
+}
+
+async function aiPolishAd() {
+  const b = activeBiz();
+  const h = document.getElementById('adHeadline').value;
+  const c = document.getElementById('adCopy').value;
+  try {
+    const res = await callGemini(`Rewrite this Instagram ad for ${b.name} in ${b.city} to maximize Click-to-WhatsApp leads. Current headline: "${h}". Current copy: "${c}". Return format:\nHEADLINE: ...\nCOPY: ...`);
+    if (!res) return alert('Add your Gemini API key in ⚙️ APIs to use AI Ad Rewriter.');
+    const hm = res.match(/HEADLINE:\s*(.*)/i);
+    const cm = res.match(/COPY:\s*([\s\S]*)/i);
+    if (hm) document.getElementById('adHeadline').value = hm[1].trim();
+    if (cm) document.getElementById('adCopy').value = cm[1].trim();
+    renderAdPreview();
+  } catch (e) { alert(e.message); }
+}
+
+function copyWhatsAppLink() {
+  const b = activeBiz();
+  const phone = document.getElementById('adWhatsapp').value.replace(/\D/g, '') || '919876543210';
+  const msg = encodeURIComponent(`Hi ${b.name}, I saw your ad for "${document.getElementById('adHeadline').value}". Please share details.`);
+  const link = `https://wa.me/${phone}?text=${msg}`;
+  navigator.clipboard.writeText(link);
+  alert('Copied Click-to-WhatsApp Link:\n' + link);
+}
+
+async function publishMetaAdDraft() {
+  const b = activeBiz();
+  const payload = {
+    adAccountId: state.settings.metaAdAcc,
+    accessToken: state.settings.metaToken,
+    name: `${b.name} - Local Geo Ad (${new Date().toLocaleDateString()})`,
+    dailyBudgetINR: +document.getElementById('adBudget').value || 300,
+    lat: b.lat,
+    lng: b.lng,
+    radiusKm: +document.getElementById('adRadius').value || 15
+  };
+
+  if (state.settings.backendUrl && payload.adAccountId && payload.accessToken) {
+    try {
+      const res = await fetch(`${state.settings.backendUrl}/api/meta/adset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      alert(res.ok ? `✅ PAUSED Ad Set created in Meta Ads Manager! ID: ${data.id}` : `Meta Error: ${JSON.stringify(data)}`);
+      return;
+    } catch (e) { alert('Backend error: ' + e.message); return; }
+  }
+  navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+  alert('Meta API v26.0 Geo-Fenced Payload copied! Connect Render Backend + Meta Token in ⚙️ APIs for direct 1-click Meta Ads Manager publishing.');
+}
+
+// ==================== INVENTORY STOCK-TO-AD & CRM ====================
+function computeStockTriggers(skus) {
+  const alerts = [];
+  (skus || []).forEach(s => {
+    if (s.qty === 0) {
+      alerts.push({ type: 'PAUSE AD', severity: 'CRITICAL', sku: s.name, adSetId: s.adSetId, message: `Stock is 0! Pause linked Meta Ad Set (${s.adSetId || 'unlinked'}) to stop wasting ad spend.` });
+    } else if (s.qty >= 10 && s.daysUnsold >= 21) {
+      alerts.push({ type: 'CLEARANCE PUSH', severity: 'HIGH', sku: s.name, adSetId: s.adSetId, message: `${s.qty} units/slots idle for ${s.daysUnsold} days. Launch a local ₹500 geo-boosted clearance Reel.` });
+    }
+  });
+  return alerts;
+}
+
+function addSku() {
+  activeBiz().skus.push({
+    id: 's_' + Date.now(),
+    name: document.getElementById('sName').value.trim(),
+    qty: +document.getElementById('sQty').value,
+    daysUnsold: +document.getElementById('sDays').value,
+    margin: +document.getElementById('sMargin').value,
+    adSetId: document.getElementById('sAdSet').value.trim()
+  });
+  saveState();
+  closeModal('skuModal');
+}
+
+function adjustSkuQty(idx, delta) {
+  const s = activeBiz().skus[idx];
+  s.qty = Math.max(0, s.qty + delta);
+  saveState();
+}
+
+function addLead() {
+  activeBiz().leads.unshift({
+    id: 'l_' + Date.now(),
+    name: document.getElementById('leadName').value.trim(),
+    phone: document.getElementById('leadPhone').value.replace(/\D/g, ''),
+    need: document.getElementById('leadNeed').value.trim(),
+    status: 'New'
+  });
+  document.getElementById('leadName').value = '';
+  document.getElementById('leadPhone').value = '';
+  document.getElementById('leadNeed').value = '';
+  saveState();
+}
+
+// ==================== RENDER ALL VIEWS ====================
+function renderAll() {
+  const b = activeBiz();
+  const boost = computeBestReel(b.reels);
+  const alerts = computeStockTriggers(b.skus);
+
+  // Header & Badges
+  document.getElementById('activeBizSub').textContent = `${b.name} · ${b.city}`;
+  const badge = document.getElementById('aiModeBadge');
+  if (state.settings.geminiKey || state.settings.backendUrl) {
+    badge.textContent = 'Gemini AI Live';
+    badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+  } else {
+    badge.textContent = 'Local Mode (Free)';
+    badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+  }
+
+  // KPIs
+  document.getElementById('kpiSeo').textContent = b.seoReport ? `${b.seoReport.seoScore}/100` : '--';
+  document.getElementById('kpiBoost').textContent = boost.winner ? `${boost.winner.boostScore}/100` : '--';
+  document.getElementById('kpiBoostName').textContent = boost.winner ? boost.winner.title : 'Add Reel metrics';
+  document.getElementById('kpiStock').textContent = alerts.length;
+  document.getElementById('kpiRivals').textContent = b.rivals.length;
+
+  // Monday Brief
+  if (!b.mondayBrief || !b.mondayBrief.length) {
+    document.getElementById('briefContainer').innerHTML = `<div class="text-xs text-gray-400">Tap <b>⚡ Generate Fresh Brief</b> to compile this week's prioritized action queue.</div>`;
+  } else {
+    document.getElementById('briefContainer').innerHTML = b.mondayBrief.map((m, i) => `
+      <div class="bg-obsidian border ${m.status === 'APPROVED' ? 'border-emerald-500/50 opacity-75' : 'border-gray-800'} rounded-2xl p-3.5 flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">${escapeHtml(m.type)}</span>
+          <div class="font-bold text-sm mt-1 ${m.status === 'APPROVED' ? 'line-through text-gray-400' : 'text-white'}">${escapeHtml(m.title)}</div>
+          <p class="text-xs text-gray-400 mt-0.5">${escapeHtml(m.detail)}</p>
+        </div>
+        <button onclick="toggleBriefStatus(${i})" class="shrink-0 text-xs px-3 py-1.5 rounded-xl font-bold ${m.status === 'APPROVED' ? 'bg-emerald-500 text-obsidian' : 'bg-gray-800 hover:bg-emerald-500/20 text-emerald-300'}">
+          ${m.status === 'APPROVED' ? '✓ Done' : 'Approve'}
+        </button>
+      </div>
+    `).join('');
+  }
+
+  // SEO Tab
+  document.getElementById('seoUrlInput').value = b.website || '';
+  if (b.seoReport) {
+    const r = b.seoReport;
+    document.getElementById('seoResults').innerHTML = `
+      <div class="bg-obsidian border border-gray-800 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <div class="text-xs text-gray-400">${escapeHtml(r.source)} · ${escapeHtml(r.scannedAt)}</div>
+            <div class="text-xl font-black text-emerald-400">SEO: ${r.seoScore}/100 ${r.perfScore ? `· Mobile Speed: ${r.perfScore}/100` : ''}</div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          ${r.issues.map(i => `
+            <div class="p-2.5 rounded-xl bg-gray-900 border border-gray-800 text-xs">
+              <span class="font-bold ${i.severity === 'HIGH' ? 'text-rose-400' : 'text-amber-400'}">[${i.severity}]</span>
+              <span class="font-semibold text-white"> ${escapeHtml(i.issue)}</span>
+              <div class="text-gray-400 mt-0.5">Fix: ${escapeHtml(i.fix)}</div>
+            </div>
+          `).join('')}
+        </div>
+        ${r.aiRecommendation ? `<div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs whitespace-pre-wrap text-emerald-100"><b class="block text-emerald-400 mb-1">Gemini Exact SEO Rewrite:</b>${escapeHtml(r.aiRecommendation)}</div>` : ''}
+      </div>
+    `;
+  } else {
+    document.getElementById('seoResults').innerHTML = `<p class="text-xs text-gray-500">Click <b>Run Live Audit</b> to check your website SEO score & fixes.</p>`;
+  }
+
+  // Rivals List
+  document.getElementById('rivalList').innerHTML = b.rivals.map(r => `
+    <div class="bg-obsidian border border-gray-800 rounded-2xl p-3.5 text-xs space-y-1.5">
+      <div class="flex justify-between items-start gap-2">
+        <div class="font-bold text-sm text-white">${escapeHtml(r.name)}</div>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 shrink-0">${r.distanceKm ?? '?'} km</span>
+      </div>
+      <div class="text-gray-400">📍 ${escapeHtml(r.area || b.city)}</div>
+      <div class="text-amber-300">⚠️ ${escapeHtml(r.weakness || '')}</div>
+      <div class="flex gap-2 pt-1">
+        <a target="_blank" href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=IN&q=${encodeURIComponent(r.name)}" class="px-2.5 py-1 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30">🔎 Meta Ad Library Spy</a>
+        <button onclick="switchTab('jarvis'); askJarvis('Give me a specific counter-marketing strategy against my rival ${escapeHtml(r.name)} located in ${escapeHtml(r.area || b.city)} whose weakness is: ${escapeHtml(r.weakness || '')}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300">⚔️ AI Counter Plan</button>
+      </div>
+    </div>
+  `).join('');
+
+  // Reels Boost Predictor
+  document.getElementById('boostWinnerBanner').innerHTML = boost.winner ? `
+    <div class="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 to-amber-500/15 border border-emerald-500/40 text-xs">
+      <div class="font-bold text-emerald-300">🏆 RECOMMENDED TO BOOST RIGHT NOW (Score: ${boost.winner.boostScore}/100)</div>
+      <div class="text-sm font-black text-white mt-0.5">${escapeHtml(boost.winner.title)}</div>
+      <div class="text-gray-300 mt-1">Save Rate: <b>${boost.winner.saveRate}%</b> · Share Rate: <b>${boost.winner.shareRate}%</b> · Watch Completion: <b>${boost.winner.watchPct}%</b> · Suggested Spend: <b>₹${boost.budget}/day within 15 km of ${escapeHtml(b.city)}</b></div>
+    </div>
+  ` : '';
+
+  document.getElementById('reelsList').innerHTML = boost.scored.map((r, i) => `
+    <div class="bg-obsidian border border-gray-800 rounded-2xl p-3.5 text-xs space-y-1">
+      <div class="flex justify-between">
+        <span class="font-bold text-white">${i === 0 ? '🥇 ' : ''}${escapeHtml(r.title)}</span>
+        <span class="font-black text-amber-400">${r.boostScore} pts</span>
+      </div>
+      <div class="text-gray-400">Reach ${r.reach} · Saves ${r.saved} (${r.saveRate}%) · Shares ${r.shares} (${r.shareRate}%) · Watch ${r.watchPct}%</div>
+    </div>
+  `).join('');
+
+  // Inventory & Stock Alerts
+  document.getElementById('stockAlertsBox').innerHTML = alerts.map(a => `
+    <div class="p-3 rounded-xl ${a.severity === 'CRITICAL' ? 'bg-rose-500/15 border-rose-500/40 text-rose-200' : 'bg-amber-500/15 border-amber-500/40 text-amber-200'} border text-xs flex justify-between items-center gap-2">
+      <div><b>[${a.type}] ${escapeHtml(a.sku)}:</b> ${escapeHtml(a.message)}</div>
+      <button onclick="switchTab('reels')" class="shrink-0 px-2.5 py-1 rounded-lg bg-obsidian text-white font-semibold">Act →</button>
+    </div>
+  `).join('');
+
+  document.getElementById('skuList').innerHTML = b.skus.map((s, idx) => `
+    <div class="bg-obsidian border border-gray-800 rounded-2xl p-3.5 text-xs space-y-2">
+      <div class="flex justify-between items-start">
+        <div class="font-bold text-white">${escapeHtml(s.name)}</div>
+        <span class="text-emerald-400 font-semibold">₹${s.margin} margin</span>
+      </div>
+      <div class="text-gray-400">Idle: ${s.daysUnsold} days · AdSet: ${escapeHtml(s.adSetId || 'None')}</div>
+      <div class="flex items-center justify-between pt-1">
+        <span class="font-bold ${s.qty === 0 ? 'text-rose-400' : 'text-emerald-300'}">Stock: ${s.qty}</span>
+        <div class="flex gap-1.5">
+          <button onclick="adjustSkuQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-gray-800 font-bold">-</button>
+          <button onclick="adjustSkuQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-gray-800 font-bold">+</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  // Mini CRM
+  document.getElementById('leadsList').innerHTML = b.leads.map(l => {
+    const waMsg = encodeURIComponent(`Hi ${l.name}, following up from ${b.name} regarding ${l.need}. Would love to share a quick plan today!`);
+    return `
+      <div class="bg-obsidian border border-gray-800 rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
+        <div>
+          <div class="font-bold text-white">${escapeHtml(l.name)}</div>
+          <div class="text-gray-400">${escapeHtml(l.need)}</div>
+        </div>
+        <a target="_blank" href="https://wa.me/${l.phone}?text=${waMsg}" class="shrink-0 px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold">💬 WhatsApp</a>
+      </div>
+    `;
+  }).join('');
+
+  renderAdPreview();
+}
+
+// ==================== UTILITIES ====================
+function copyText(id) {
+  navigator.clipboard.writeText(document.getElementById(id).value);
+  alert('Copied to clipboard!');
+}
+
+function escapeHtml(str = '') {
+  return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'business-jarvis-backup.json';
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { state = JSON.parse(reader.result); saveState(); alert('Data restored!'); }
+    catch { alert('Invalid JSON backup file.'); }
+  };
+  reader.readAsText(file);
+}
+
+// Register PWA Service Worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// Initial boot
+generateGeoAssets();
+renderAll();
+</script>
+</body>
+</html>
