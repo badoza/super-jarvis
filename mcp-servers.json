@@ -1,0 +1,22 @@
+{
+  "servers": [
+    {
+      "name": "meta_ads",
+      "enabled": true,
+      "transport": "stdio",
+      "command": "node",
+      "args": ["../meta-ads-mcp-server/build/index.js"],
+      "env": { "META_ACCESS_TOKEN": "${META_ACCESS_TOKEN}" },
+      "requireApprovalFor": ["create", "update", "delete", "pause", "publish"]
+    },
+    {
+      "name": "google_search_console",
+      "enabled": true,
+      "transport": "stdio",
+      "command": "uvx",
+      "args": ["mcp-gsc"],
+      "env": { "GSC_CREDENTIALS_PATH": "./gsc_credentials.json" },
+      "requireApprovalFor": []
+    }
+  ]
+}
