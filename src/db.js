@@ -21,6 +21,7 @@ db.exec(`
     lng REAL NOT NULL,
     services TEXT NOT NULL,
     language TEXT DEFAULT 'English',
+    monthly_revenue_goal_inr INTEGER DEFAULT 300000,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -36,6 +37,28 @@ db.exec(`
     FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS deals_crm (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id TEXT NOT NULL,
+    client_name TEXT NOT NULL,
+    phone TEXT DEFAULT '',
+    offer_interest TEXT NOT NULL,
+    deal_value_inr INTEGER DEFAULT 0,
+    stage TEXT DEFAULT 'NEW', -- NEW | CONTACTED | PROPOSAL | WON | LOST
+    next_action TEXT DEFAULT 'Send intro WhatsApp message',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS chat_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id TEXT NOT NULL,
+    role TEXT NOT NULL, -- user | model
+    content TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS approvals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     business_id TEXT NOT NULL,
@@ -43,7 +66,7 @@ db.exec(`
     title TEXT NOT NULL,
     rationale TEXT NOT NULL,
     payload_json TEXT NOT NULL,
-    status TEXT DEFAULT 'PENDING', -- PENDING | APPROVED | EXECUTED | REJECTED | FAILED
+    status TEXT DEFAULT 'PENDING',
     execution_result TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE
@@ -61,7 +84,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS agent_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     business_id TEXT NOT NULL,
-    trigger_type TEXT NOT NULL, -- USER_CHAT | VOICE | CRON_MONDAY | CRON_STOCK
+    trigger_type TEXT NOT NULL,
     prompt TEXT NOT NULL,
     tools_used_json TEXT NOT NULL,
     final_response TEXT NOT NULL,
@@ -70,23 +93,23 @@ db.exec(`
   );
 `);
 
-// Seed initial workspace if database is fresh
 const bizCount = db.prepare('SELECT COUNT(*) AS c FROM businesses').get().c;
 if (bizCount === 0) {
   db.prepare(`
-    INSERT INTO businesses (id, name, category, website, city, pincode, lat, lng, services, language)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO businesses (id, name, category, website, city, pincode, lat, lng, services, language, monthly_revenue_goal_inr)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     'badoza-tech',
     'Badoza Tech Solutions',
-    'Software & Digital Transformation Agency',
+    'Software, Cloud Governance & Digital Transformation Agency',
     'https://badoza.store',
     'Gokak & Belagavi, Karnataka',
     '591307',
     16.1691,
     74.8239,
-    'Full-Stack Web & Mobile Apps, Enterprise Microsoft Entra ID & Azure Governance, E-Commerce Stores, Digital Branding & Local SEO',
-    'English + Kannada'
+    'Mobile-First Websites & PWAs, E-Commerce Stores, Custom Apps, Microsoft Entra ID & Cloud Security, Local SEO & Digital Branding',
+    'English + Kannada',
+    300000
   );
 
   const insertSku = db.prepare(`
@@ -96,6 +119,11 @@ if (bizCount === 0) {
   insertSku.run('badoza-tech', 'SMB Website + Local SEO Launch Pack', 6, 4, 15000, '');
   insertSku.run('badoza-tech', 'Ready E-Commerce Store Template Slots', 15, 25, 9500, '');
   insertSku.run('badoza-tech', 'Enterprise Entra ID Security Audit Slot', 0, 0, 35000, 'sample_adset_001');
+
+  db.prepare(`
+    INSERT INTO deals_crm (business_id, client_name, phone, offer_interest, deal_value_inr, stage, next_action)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('badoza-tech', 'Belagavi Local Retail Prospect', '', 'E-Commerce Store + Local SEO', 25000, 'NEW', 'Send 60-sec video audit + WhatsApp pitch');
 }
 
 export function getBusiness(id = 'badoza-tech') {
